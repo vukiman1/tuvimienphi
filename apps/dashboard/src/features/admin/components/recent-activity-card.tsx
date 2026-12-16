@@ -69,7 +69,7 @@ export function ActivityList({
       pagination={{
         current: page,
         pageSize: RECENT_ACTIVITY_LIMIT,
-        total,
+        total: Math.max(total, rows.length),
         showSizeChanger: false,
         hideOnSinglePage: true,
         onChange: onPageChange,
