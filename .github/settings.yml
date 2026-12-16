@@ -74,14 +74,8 @@ branches:
       required_status_checks:
         strict: false
         contexts:
-          - check-branch-up-to-date
-          - workflow-secrets
-          - format
-          - codegen
-          - lint
-          - typecheck
-          - test
-          - build
+          - preflight
+          - verify
           - docker
           - backend-e2e
           - frontend-e2e

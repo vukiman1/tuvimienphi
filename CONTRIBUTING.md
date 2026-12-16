@@ -88,7 +88,7 @@ Bypass (emergency only): `git commit --no-verify` / `git push --no-verify`.
 1. **Push your branch**: `git push -u origin feat/<name>`
 2. **Open PR against `dev`** — fill out the [PR template](./.github/PULL_REQUEST_TEMPLATE.md). PR title must follow Conventional Commits because squash merge uses it as the commit subject.
 3. **PR auto-label workflow** parses the title and applies `type/*` + `scope/*` labels.
-4. **Required CI** ([`pull-request.yml`](./.github/workflows/pull-request.yml)) runs: format, lint, typecheck, test, build, backend-e2e, frontend-e2e, security-scan, branch freshness.
+4. **Required CI** ([`pull-request.yml`](./.github/workflows/pull-request.yml)) runs: branch freshness, workflow secrets, format, codegen, lint, typecheck, test, build, docker, security-scan. The e2e suites run only when the `RUN_E2E` repository variable is `true`; run them locally otherwise.
 5. **Address review comments**, push more commits (squash merge collapses them anyway).
 6. **Merge via "Squash and merge"** — the only allowed merge strategy on this repo.
 

@@ -82,7 +82,7 @@ cd apps/uptime-monitor && npx wrangler@4.162.0 kv namespace create UPTIME_STATE
 
 ## Preview cho PR
 
-Mỗi PR vào `dev` (từ nhánh trong repo) chạy workflow `PR Preview`: build như production, rồi `wrangler versions upload --preview-alias pr-<số>` cho cả hai app, không đụng bản production. Bot comment link `https://pr-<số>-tuvimienphi-frontend.anvuit734.workers.dev` và bản dashboard vào PR. `robots.txt` của preview là `Disallow: /`.
+Mỗi PR vào `dev` (từ nhánh trong repo, trừ PR của Dependabot) có sửa frontend, dashboard, `packages/` hoặc file dependency và cấu hình chung (danh sách `paths` trong `pr-preview.yml`) chạy workflow `PR Preview`: build như production, rồi `wrangler versions upload --preview-alias pr-<số>` cho cả hai app, không đụng bản production. Bot comment link `https://pr-<số>-tuvimienphi-frontend.anvuit734.workers.dev` và bản dashboard vào PR. `robots.txt` của preview là `Disallow: /`.
 
 Preview gọi API production (đọc là dữ liệu thật, ghi là ghi thật) và không đăng nhập được trên `workers.dev`.
 
