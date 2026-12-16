@@ -18,14 +18,18 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
-  format:
-    name: format
+  verify:
+    name: verify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           filter: tree:0
           fetch-depth: 0
+
+      - uses: nrwl/nx-set-shas@v5
+        with:
+          main-branch-name: dev
 
       - uses: pnpm/action-setup@v6
         with:
@@ -37,97 +41,30 @@ jobs:
           cache: 'pnpm'
           cache-dependency-path: pnpm-lock.yaml
 
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm nx format:check
+      - id: install
+        run: pnpm install --frozen-lockfile
 
-  lint:
-    name: lint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          filter: tree:0
-          fetch-depth: 0
+      - name: Format
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm nx format:check
 
-      - uses: pnpm/action-setup@v6
-        with:
-          run_install: false
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm nx affected -t lint -- --max-warnings=0
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: 'pnpm'
-          cache-dependency-path: pnpm-lock.yaml
+      - name: Typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm nx affected -t typecheck
 
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm nx run-many -t lint -- --max-warnings=0
+      - name: Test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm nx affected -t test
 
-  typecheck:
-    name: typecheck
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          filter: tree:0
-          fetch-depth: 0
-
-      - uses: pnpm/action-setup@v6
-        with:
-          run_install: false
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: 'pnpm'
-          cache-dependency-path: pnpm-lock.yaml
-
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm nx run-many -t typecheck
-
-  test:
-    name: test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          filter: tree:0
-          fetch-depth: 0
-
-      - uses: pnpm/action-setup@v6
-        with:
-          run_install: false
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: 'pnpm'
-          cache-dependency-path: pnpm-lock.yaml
-
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm nx run-many -t test
-
-  build:
-    name: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          filter: tree:0
-          fetch-depth: 0
-
-      - uses: pnpm/action-setup@v6
-        with:
-          run_install: false
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: 'pnpm'
-          cache-dependency-path: pnpm-lock.yaml
-
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm nx run-many -t build
-      - run: pnpm nx run-many -t prune
+      - name: Build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          pnpm nx affected -t build
+          pnpm nx affected -t prune
 
   security-scan:
     name: security-scan
