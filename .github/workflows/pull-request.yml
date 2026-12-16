@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      backend: ${{ steps.diff.outputs.backend }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -103,7 +104,7 @@ jobs:
     name: docker
     runs-on: ubuntu-latest
     needs: preflight
-    if: needs.preflight.outputs.code == 'true'
+    if: needs.preflight.outputs.backend == 'true'
     # Postgres and Redis only need to accept a connection: the app boots with synchronize off, so
     # readiness pings a connection rather than reading any table.
     services:
@@ -181,7 +182,7 @@ jobs:
     name: backend-e2e
     runs-on: ubuntu-latest
     needs: preflight
-    if: needs.preflight.outputs.code == 'true' && vars.RUN_E2E == 'true'
+    if: needs.preflight.outputs.backend == 'true' && vars.RUN_E2E == 'true'
     steps:
       - uses: actions/checkout@v7
         with:
