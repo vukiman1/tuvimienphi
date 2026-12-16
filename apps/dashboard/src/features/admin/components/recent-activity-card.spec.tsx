@@ -66,7 +66,7 @@ describe('ActivityList', () => {
       />,
     );
 
-    fireEvent.click(screen.getByTitle('2'));
+    fireEvent.click(screen.getByRole('button', { name: 'Page 2' }));
 
     expect(onPageChange).toHaveBeenCalledWith(2, expect.anything());
   });
