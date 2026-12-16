@@ -8,6 +8,18 @@ on:
       - opened
       - synchronize
       - reopened
+    paths:
+      - 'apps/frontend/**'
+      - 'apps/dashboard/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'nx.json'
+      - 'tsconfig.base.json'
+      - 'tsconfig.json'
+      - 'cloudflare-preview.enc.env'
+      - '.github/workflows/pr-preview.yml'
 
 permissions:
   contents: read
@@ -26,7 +38,7 @@ concurrency:
 jobs:
   upload:
     name: preview ${{ matrix.app }}
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     environment: cloudflare-preview
     strategy:

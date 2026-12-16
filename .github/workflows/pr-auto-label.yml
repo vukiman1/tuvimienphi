@@ -2,7 +2,7 @@ name: PR Auto Label
 
 on:
   pull_request:
-    types: [opened, edited, synchronize]
+    types: [opened, edited, reopened]
 
 permissions:
   pull-requests: write
