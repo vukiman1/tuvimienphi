@@ -4,16 +4,6 @@ import {
 }
 
 import {
-  to = module.dns.cloudflare_dns_record.this["api"]
-  id = "${var.zone_id}/773ede52d099263106b9d022dd7b6be8"
-}
-
-import {
-  to = module.dns.cloudflare_dns_record.this["logs"]
-  id = "${var.zone_id}/24bf1bd82fc809ec174b06386783d582"
-}
-
-import {
   to = module.dns.cloudflare_dns_record.this["resend_send"]
   id = "${var.zone_id}/f6952e605fb9186903a6bd2ba9731b91"
 }

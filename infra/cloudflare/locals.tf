@@ -1,6 +1,4 @@
 locals {
-  tunnel_cname = "c61b019b-fb8c-41d2-9776-c785811cd637.cfargotunnel.com"
-
   dns_records = {
     www = {
       name    = "www.${var.zone_name}"
@@ -8,18 +6,6 @@ locals {
       content = "100::"
       proxied = true
       comment = "www redirects to the apex via a redirect rule"
-    }
-    api = {
-      name    = "api.${var.zone_name}"
-      type    = "CNAME"
-      content = local.tunnel_cname
-      proxied = true
-    }
-    logs = {
-      name    = "logs.${var.zone_name}"
-      type    = "CNAME"
-      content = local.tunnel_cname
-      proxied = true
     }
     resend_send = {
       name    = "send.${var.zone_name}"
