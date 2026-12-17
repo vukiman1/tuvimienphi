@@ -132,7 +132,7 @@ jobs:
         env:
           NODE_ENV: production
           VITE_GOOGLE_CLIENT_ID: 98028024074-s9nmhn3raqgrod8p2sskt0omq9u591o8.apps.googleusercontent.com
-          VITE_CF_ANALYTICS_TOKEN: 777257fb8ec744b689c5462d2f755fae
+          VITE_CF_ANALYTICS_TOKEN: d9e7dfc019124395ae41f5399d3599de
         run: pnpm nx build "${{ matrix.project }}" --skip-nx-cache
 
       - name: Prerender
