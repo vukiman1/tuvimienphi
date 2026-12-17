@@ -1,17 +1,17 @@
 # Env production
 
-Mọi biến môi trường của backend production nằm trong `prod.enc.env` ở gốc repo, mã hoá bằng [SOPS](https://github.com/getsops/sops) + [age](https://github.com/FiloSottile/age). Sửa file, mở PR vào `dev`, merge — deploy tự chạy và ghi `.env` mới lên VPS. Không SSH để sửa `.env` nữa.
+Mọi biến môi trường của backend production nằm trong `prod.enc.env` ở gốc repo, mã hoá bằng [SOPS](https://github.com/getsops/sops) + [age](https://github.com/FiloSottile/age). Sửa file, mở PR vào `dev`, merge — trong vài phút homeserver tự nhận bản mới. Không SSH để sửa `.env`.
 
 ## Hai lớp, mỗi giá trị đúng một chỗ
 
-| Lớp               | Chứa                                                                                                            | Ở đâu                                        |
-| ----------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| 0 — bootstrap     | Chỉ những thứ cần để vào được VPS và mở lớp 1: `VPS_HOST`, `VPS_SSH_KEY`, `VPS_SSH_KNOWN_HOSTS`, `SOPS_AGE_KEY` | GitHub environment `vps-sieu-toc-production` |
-| 1 — cấu hình prod | Mọi thứ còn lại, kể cả `ZALO_BOT_TOKEN`, `ZALO_CHAT_ID`                                                         | `prod.enc.env`                               |
+| Lớp               | Chứa                                                    | Ở đâu                                        |
+| ----------------- | ------------------------------------------------------- | -------------------------------------------- |
+| 0 — bootstrap     | Chỉ thứ cần để mở lớp 1 trên CI: `SOPS_AGE_KEY`         | GitHub environment `vps-sieu-toc-production` |
+| 1 — cấu hình prod | Mọi thứ còn lại, kể cả `ZALO_BOT_TOKEN`, `ZALO_CHAT_ID` | `prod.enc.env`                               |
 
-Một giá trị chỉ được nằm trên GitHub khi nó cần để giải mã hoặc với tới `prod.enc.env`. Job `workflow-secrets` trong CI chặn mọi `secrets.X` ngoài lớp 0.
+Một giá trị chỉ được nằm trên GitHub khi nó cần để giải mã `prod.enc.env`. Job `workflow-secrets` trong CI chặn mọi `secrets.X` ngoài lớp 0.
 
-`BACKEND_IMAGE` không nằm trong file: deploy tự ghi nó.
+`COMPOSE_FILE`, `RELEASE_IMAGE`, `RELEASE_COMMIT` không được nằm trong file: server tự đặt chúng và từ chối bản env có chúng.
 
 ## Sửa một giá trị
 
@@ -21,19 +21,19 @@ sops edit prod.enc.env
 
 Lệnh mở bản giải mã trong `$EDITOR`, lưu là mã hoá lại. Rồi mở PR như mọi thay đổi khác. Diff chỉ lộ tên key và các giá trị không bí mật (`unencrypted_regex` trong `.sops.yaml`).
 
-Merge vào `dev` → `Deploy Backend` chạy với image mới nhất đã publish, không build lại. Muốn áp lại mà không đổi gì: chạy tay workflow `Deploy Backend`.
+Merge vào `dev` → lần kiểm tra kế tiếp của server (2 phút một lần) thấy file đổi và chạy lại image đang dùng với env mới, không build lại.
 
-Thêm key mới thì thêm cả vào `.env.prod.example`. Deploy so hai file và **dừng trước khi chạm VPS** nếu `prod.enc.env` thiếu key nào mà example có — xoá nhầm một dòng không làm prod mất biến.
+Thêm key mới thì thêm cả vào `.env.prod.example`. Server so hai file và **không đụng tới container đang chạy** nếu `prod.enc.env` thiếu key nào mà example có — xoá nhầm một dòng không làm prod mất biến.
 
-## Deploy làm gì với file này
+## Server làm gì với file này
 
-1. Giải mã `origin/dev:prod.enc.env` bằng `SOPS_AGE_KEY`. Luôn là bản mới nhất trên `dev`, kể cả khi deploy lại một commit cũ — rollback code dùng env mới nhất.
-2. Kiểm tra đủ key, gửi lên VPS thành `.env.next` qua stdin của ssh (quyền `600`, không lọt vào log hay tham số lệnh).
-3. `deploy-backend.sh` chạy migration với `.env.next`. Thành công mới ghi `BACKEND_IMAGE` rồi đổi tên thành `.env` và recreate container. Hỏng thì `.env` cũ và container cũ giữ nguyên.
+`homeserver-release` trên homeserver (repo `homeserver-infra`) làm mỗi 2 phút:
 
-Chưa có `prod.enc.env` trên `dev` thì bỏ qua cả ba bước, deploy dùng `.env` đang có trên VPS.
+1. Tải `prod.enc.env` ở đầu `dev`. Luôn là bản mới nhất, kể cả khi đang ghim một image cũ — rollback code dùng env mới nhất.
+2. Giải mã bằng khoá age riêng của server, kiểm tra đủ key của `.env.prod.example` ở đúng commit của image, ghi thành `.env` (quyền `600`) cùng `RELEASE_IMAGE` và `RELEASE_COMMIT`.
+3. `docker compose up -d` (chạy `migrate` trước `backend` và `worker`) rồi chờ mọi container healthy. Hỏng thì `.env`, compose cũ và container cũ được trả lại, tin Zalo báo lỗi.
 
-Không giải mã được (thiếu hoặc sai `SOPS_AGE_KEY`) thì job đỏ và không có tin Zalo, vì token nằm trong chính file đó. GitHub vẫn báo workflow fail qua email / app: bật ở Settings → Notifications → Actions.
+Không giải mã được (khoá server chưa có trong `.sops.yaml`, hoặc chưa `sops updatekeys`) thì bản đó bị ghi là hỏng; `make releases` trong `homeserver-infra` cho thấy lỗi. Không có tin Zalo vì token nằm trong chính file đó.
 
 ## Frontend và dashboard trên Cloudflare Workers
 
@@ -45,16 +45,16 @@ Từ 2026-11-16 frontend và dashboard chạy trên Cloudflare Workers (static a
 
 Workers Custom Domains do `routes` với `custom_domain: true` trong `wrangler.jsonc` quản (workflow `Deploy Web Apps` đặt lại mỗi lần deploy). `workers_dev` tắt nên bản production không có địa chỉ `*.workers.dev`; `preview_urls` bật cho preview PR (xem dưới).
 
-DNS (`www`, `api`, `logs`, Resend, TXT…; bản ghi apex và `dashboard` do Worker custom domain giữ), redirect rule `www` → apex và zone settings do Terraform quản trong `infra/cloudflare` — đổi các thứ này bằng PR vào `dev`, không bấm tay trên dashboard. Xem `infra/cloudflare/README.md`. Terraform **không** đụng tới Workers Custom Domains (để tránh hai nơi cùng quản một route).
+DNS (`www`, Resend, TXT…; bản ghi apex và `dashboard` do Worker custom domain giữ, `api` do `homeserver-infra` giữ), redirect rule `www` → apex và zone settings do Terraform quản trong `infra/cloudflare` — đổi các thứ này bằng PR vào `dev`, không bấm tay trên dashboard. Xem `infra/cloudflare/README.md`. Terraform **không** đụng tới Workers Custom Domains (để tránh hai nơi cùng quản một route).
 
-Job cuối `notify Zalo` gửi một tin gộp cả hai app, báo cả thành công lẫn thất bại, kèm số trang đã prerender; token Zalo lấy từ `prod.enc.env`, Zalo lỗi cũng không làm workflow đỏ. Workflow này chạy song song với `Deploy Backend`, nên prerender có thể gặp lúc backend đang khởi động lại: mỗi lời gọi API trả 5xx hoặc lỗi mạng được thử lại sau 5, 10, 20, 40, 60 giây (`apps/frontend/tools/retry-transient.mjs`) trước khi tính là hỏng.
+Job cuối `notify Zalo` gửi một tin gộp cả hai app, báo cả thành công lẫn thất bại, kèm số trang đã prerender; token Zalo lấy từ `prod.enc.env`, Zalo lỗi cũng không làm workflow đỏ. Workflow này không chờ backend, nên prerender có thể gặp lúc homeserver đang khởi động lại backend: mỗi lời gọi API trả 5xx hoặc lỗi mạng được thử lại sau 5, 10, 20, 40, 60 giây (`apps/frontend/tools/retry-transient.mjs`) trước khi tính là hỏng.
 
 - `apps/frontend/wrangler.jsonc`: thư mục `dist` là static assets; đường dẫn không có file thì Worker trả `spa-shell.html`.
 - `apps/frontend/worker/index.ts`: chuyển `/api/*` sang `https://api.xemtuvimienphi.top`.
 - `apps/dashboard/wrangler.jsonc` + `worker/index.ts`: như frontend, thêm chuyển `/` sang `/admin` và trả `index.html` cho mọi đường dẫn khác.
 - `public/_headers` của cả hai app: cache `immutable` cho `/assets/*`.
 
-Token nằm trong `cloudflare.enc.env`, mã hoá cùng khoá với `prod.enc.env` nhưng tách riêng để không bị ghi lên VPS:
+Token nằm trong `cloudflare.enc.env`, tách khỏi `prod.enc.env` để server không đọc được:
 
 | Key                     | Lấy ở đâu                                                    |
 | ----------------------- | ------------------------------------------------------------ |
@@ -65,14 +65,14 @@ Token nằm trong `cloudflare.enc.env`, mã hoá cùng khoá với `prod.enc.env
 sops edit cloudflare.enc.env
 ```
 
-## Theo dõi uptime từ ngoài VPS
+## Theo dõi uptime từ ngoài homeserver
 
-`watch-containers.sh` và `notify-zalo.sh` chạy trên chính VPS, nên VPS chết thì không ai được báo. Worker `tuvimienphi-uptime` (`apps/uptime-monitor`) chạy trên Cloudflare bằng Cron Trigger, 5 phút một lần:
+Homeserver chết thì nó không tự báo được. Worker `tuvimienphi-uptime` (`apps/uptime-monitor`) chạy trên Cloudflare bằng Cron Trigger, 5 phút một lần:
 
 - `GET https://api.xemtuvimienphi.top/health/readiness`, timeout 10 s. Không phải 2xx, quá giờ hoặc lỗi mạng đều tính là hỏng.
 - Chỉ báo khi trạng thái đổi: hỏng **2 lần liên tiếp** mới gửi tin "không phản hồi" (lỗi + giờ Việt Nam bắt đầu hỏng), sống lại thì gửi một tin "đã hoạt động lại" kèm thời gian gián đoạn. Hỏng mãi hay sống mãi thì im lặng.
 - Trạng thái lần trước (kèm thời điểm, số lần hỏng liên tiếp) nằm trong Workers KV, binding `UPTIME_STATE`.
-- `ZALO_BOT_TOKEN`, `ZALO_CHAT_ID` là Worker secret, lấy từ `prod.enc.env` — cùng giá trị VPS dùng. Workflow `Deploy Uptime Monitor` giải mã `cloudflare.enc.env` + `prod.enc.env`, chạy `wrangler deploy` rồi `wrangler secret put` qua stdin. Workflow chạy khi `dev` có thay đổi trong `apps/uptime-monitor/**`, chính workflow, `prod.enc.env` hoặc `cloudflare.enc.env` — đổi token Zalo thì Worker tự nhận bản mới — hoặc chạy tay.
+- `ZALO_BOT_TOKEN`, `ZALO_CHAT_ID` là Worker secret, lấy từ `prod.enc.env` — cùng giá trị server dùng. Workflow `Deploy Uptime Monitor` giải mã `cloudflare.enc.env` + `prod.enc.env`, chạy `wrangler deploy` rồi `wrangler secret put` qua stdin. Workflow chạy khi `dev` có thay đổi trong `apps/uptime-monitor/**`, chính workflow, `prod.enc.env` hoặc `cloudflare.enc.env` — đổi token Zalo thì Worker tự nhận bản mới — hoặc chạy tay.
 
 Làm một lần trước lần deploy đầu tiên: tạo KV namespace rồi thay `replace-with-kv-id` trong `apps/uptime-monitor/wrangler.jsonc` bằng id vừa nhận. Workflow dừng với lỗi nếu id vẫn là placeholder.
 
@@ -94,6 +94,7 @@ Job dùng environment `cloudflare-preview`, không phải `vps-sieu-toc-producti
 | ------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------- |
 | Cá nhân | macOS: `~/Library/Application Support/sops/age/keys.txt`, Linux: `~/.config/sops/age/keys.txt` + một bản trong password manager | `sops edit` |
 | CI      | Secret `SOPS_AGE_KEY` của environment `vps-sieu-toc-production`                                                                 | Job deploy  |
+| Server  | `RELEASE_AGE_KEY` trong `secrets/prod.sops.yaml` của `homeserver-infra`, cài thành `/etc/homeserver/release-age.key`            | Homeserver  |
 
 Mất cả hai là mất file — bản trong password manager là bản dự phòng duy nhất.
 
@@ -106,6 +107,8 @@ Thay khoá CI:
 5. Mở PR với `.sops.yaml` và `prod.enc.env`.
 
 Thêm một người được sửa: thêm public key của họ vào `.sops.yaml`, chạy `sops updatekeys prod.enc.env`, mở PR.
+
+Khoá server là public key thứ ba của `prod.enc.env` trong `.sops.yaml`. Thay nó: tạo khoá mới trong `homeserver-infra` (`RELEASE_AGE_KEY`), thay public key ở đây, `sops updatekeys prod.enc.env`, merge, rồi `make deploy` bên `homeserver-infra`.
 
 ## Cloudflare AI Gateway
 
@@ -126,9 +129,9 @@ Khi bật, mọi lời gọi AI của backend (sinh luận giải, liệt kê mo
 
 Giá trị cũ kết thúc bằng `/google-ai-studio`, `/openai`, `/anthropic` hoặc `/` bị từ chối lúc khởi động (log ghi rõ phải dùng gốc gateway), để không sinh ra URL kiểu `/google-ai-studio/google-ai-studio`.
 
-Bật: `sops edit prod.enc.env`, điền cả hai key, mở PR vào `dev`, merge. Chỉ điền một trong hai, hoặc base URL sai dạng, thì backend và worker không khởi động được. Migration không đọc hai key này nên vẫn qua, container cũ đã bị thay: deploy đỏ ở bước chờ healthy và API sập cho tới khi sửa file, nên kiểm tra kỹ trước khi merge.
+Bật: `sops edit prod.enc.env`, điền cả hai key, mở PR vào `dev`, merge. Chỉ điền một trong hai, hoặc base URL sai dạng, thì backend và worker không khởi động được. Migration không đọc hai key này nên vẫn qua, rồi backend không healthy: server trả lại env và container cũ, báo lỗi qua Zalo, và chờ một bản env đã sửa.
 
-Tắt / rollback: để trống cả hai giá trị (`AI_GATEWAY_BASE_URL=`, `AI_GATEWAY_TOKEN=`) rồi merge. Backend gọi thẳng các provider như trước. Đừng xoá hẳn dòng: hai key nằm trong `.env.prod.example` nên deploy sẽ dừng nếu `prod.enc.env` thiếu chúng.
+Tắt / rollback: để trống cả hai giá trị (`AI_GATEWAY_BASE_URL=`, `AI_GATEWAY_TOKEN=`) rồi merge. Backend gọi thẳng các provider như trước. Đừng xoá hẳn dòng: hai key nằm trong `.env.prod.example` nên server từ chối `prod.enc.env` thiếu chúng.
 
 ## Lưu ý
 

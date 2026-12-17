@@ -2,7 +2,7 @@
 
 Tài khoản admin dùng để gọi API `/api/admin/*` và query trên Apollo Sandbox ở máy local.
 
-> Chỉ tồn tại trong DB local (`tuvimienphi-db`). Không tạo tài khoản này trên VPS hay bất kỳ môi trường dùng chung nào — mật khẩu và secret dưới đây nằm trong git.
+> Chỉ tồn tại trong DB local (`tuvimienphi-db`). Không tạo tài khoản này trên production hay bất kỳ môi trường dùng chung nào — mật khẩu và secret dưới đây nằm trong git.
 
 ## Đăng nhập console
 
@@ -25,7 +25,7 @@ ADMIN_BOOTSTRAP_EMAILS=email-google-cua-ban@gmail.com,dong-nghiep@gmail.com
 pnpm db:migration:run
 ```
 
-Trên VPS biến nằm trong `/opt/tuvimienphi/.env` — chính file mà `deploy-backend.sh` bắt buộc phải có. Service `migrate` trong `docker-compose.prod.yml` nhận biến qua `*backend-env` và chạy mỗi lần deploy, nên set một lần là xong. Để trống thì `migrate` fail và deploy dừng trước khi đụng tới `backend` / `worker` — bản cũ vẫn chạy, `BACKEND_IMAGE` trong `.env` vẫn trỏ về image cũ, log job deploy có dòng `migrations failed`.
+Trên production biến nằm trong `prod.enc.env` (xem `docs/prod-env.md`). Service `migrate` trong `docker-compose.prod.yml` nhận biến qua `*backend-env` và chạy mỗi lần deploy, nên set một lần là xong. Để trống thì `migrate` fail, `backend` / `worker` không khởi động, server trả lại bản cũ và báo lỗi qua Zalo.
 
 Email được trim và hạ về chữ thường. Migration xử lý cả ba tình huống trong một câu `INSERT ... ON CONFLICT`:
 
@@ -52,7 +52,7 @@ docker exec tuvimienphi-db psql -U postgres -d tuvimienphi -c \
    on conflict (email) do update set role = 'SUPER_ADMIN';"
 ```
 
-Trên VPS đổi `docker exec tuvimienphi-db` thành `docker compose exec db` và dùng `-U "$POSTGRES_USER" -d "$POSTGRES_DB"`.
+Trên homeserver chạy trong `~/apps/tuvimienphi`, đổi `docker exec tuvimienphi-db` thành `sudo docker compose exec db` và dùng `-U "$POSTGRES_USER" -d "$POSTGRES_DB"`.
 
 ### Thu hồi quyền
 

@@ -22,11 +22,11 @@ infra/cloudflare/
     redirects/         cloudflare_ruleset phase http_request_dynamic_redirect
 ```
 
-Thêm một app có subdomain = thêm một mục vào `local.dns_records` (và cấu hình ingress tunnel ở đợt 2).
+Thêm một bản ghi = thêm một mục vào `local.dns_records`. `api.xemtuvimienphi.top` không nằm ở đây: backend chạy trên homeserver, bản ghi và tunnel do repo `homeserver-infra` quản.
 
 ## Import
 
-`locals.tf` đã khớp zone đang chạy. `imports.tf` khai địa chỉ và ID của 16 resource (7 bản ghi DNS, ruleset redirect, 8 zone setting). Lần `apply` đầu trên CI nhập chúng vào state ở R2 mà không đổi gì trên Cloudflare; sau đó xoá `imports.tf` bằng một PR riêng.
+`locals.tf` đã khớp zone đang chạy. `imports.tf` khai địa chỉ và ID của 14 resource (5 bản ghi DNS, ruleset redirect, 8 zone setting). Lần `apply` đầu trên CI nhập chúng vào state ở R2 mà không đổi gì trên Cloudflare; sau đó xoá `imports.tf` bằng một PR riêng.
 
 Sinh lại config từ zone đang chạy (khi thêm loại resource mới ở đợt 2):
 

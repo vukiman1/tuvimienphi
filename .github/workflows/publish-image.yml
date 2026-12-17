@@ -8,8 +8,6 @@ on:
     paths:
       - 'apps/backend/**'
       - 'packages/**'
-      - 'tools/docker/**'
-      - 'tools/vps/**'
       - 'docker-compose.prod.yml'
       - 'package.json'
       - 'pnpm-lock.yaml'
@@ -18,7 +16,6 @@ on:
       - 'nx.json'
       - '.dockerignore'
       - '.github/workflows/publish-image.yml'
-      - '.github/workflows/deploy-backend.yml'
 
 concurrency:
   group: publish-image
@@ -33,20 +30,8 @@ env:
 
 jobs:
   publish:
-    name: publish ${{ matrix.name }}
+    name: publish backend
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: backend
-            image: tuvimienphi-backend
-            context: .
-            file: apps/backend/Dockerfile
-          - name: pg-backup
-            image: tuvimienphi-pg-backup
-            context: tools/docker/pg-backup
-            file: tools/docker/pg-backup/Dockerfile
     steps:
       - uses: actions/checkout@v7
         with:
@@ -64,39 +49,30 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+          images: ghcr.io/${{ github.repository_owner }}/tuvimienphi-backend
           tags: |
             type=raw,value=latest
             type=sha
 
       - uses: docker/build-push-action@v7
         with:
-          context: ${{ matrix.context }}
-          file: ${{ matrix.file }}
+          context: .
+          file: apps/backend/Dockerfile
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
 
       - name: Report the published tags
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
         run: |
           {
-            echo '### Published ${{ matrix.name }}'
+            echo '### Published backend'
             echo
             echo '```'
             echo "$TAGS"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-
-  deploy:
-    name: deploy backend
-    needs: publish
-    if: github.ref == 'refs/heads/dev'
-    uses: ./.github/workflows/deploy-backend.yml
-    with:
-      commit: ${{ github.sha }}
-    secrets: inherit
