@@ -15,7 +15,6 @@ infra/cloudflare/
   main.tf              gọi module dns + redirects, resource cloudflare_zone_setting
   outputs.tf
   backend.tf           state ở R2 (backend s3), bucket tuvimienphi-tfstate
-  imports.tf           khối import {} cho lần apply đầu trên CI
   terraform.tfvars.example
   modules/
     dns/               for_each trên map records -> cloudflare_dns_record
@@ -26,19 +25,19 @@ Thêm một bản ghi = thêm một mục vào `local.dns_records`. `api.xemtuvi
 
 ## Import
 
-`locals.tf` đã khớp zone đang chạy. `imports.tf` khai địa chỉ và ID của 14 resource (5 bản ghi DNS, ruleset redirect, 8 zone setting). Lần `apply` đầu trên CI nhập chúng vào state ở R2 mà không đổi gì trên Cloudflare; sau đó xoá `imports.tf` bằng một PR riêng.
+Zone đã chuyển sang tài khoản `5ff5645e0d4dae9b8356a62d9e0f4b06` với state mới, nên lần `apply` đầu sau khi chuyển tạo mọi resource trong `locals.tf` trên zone mới. Không còn `imports.tf`.
 
-Sinh lại config từ zone đang chạy (khi thêm loại resource mới ở đợt 2):
+Sinh lại config từ zone đang chạy (khi thêm loại resource đã có sẵn trên dashboard):
 
 ```bash
 export CLOUDFLARE_API_TOKEN="<token chỉ đọc của bạn>"
-export CLOUDFLARE_ACCOUNT_ID="cd90142d588c7b6d177b93df1cf401ba"
-export ZONE_ID="6fbe9dd5311b9d129f4416b02465182a"
+export CLOUDFLARE_ACCOUNT_ID="5ff5645e0d4dae9b8356a62d9e0f4b06"
+export ZONE_ID="8520a2da4ad4570e7a98ddf2326d4dda"
 
 bash tools/infra/cf-import.sh
 ```
 
-Script ghi config và lệnh import vào `infra/cloudflare/generated/` (gitignored). Chép giá trị vào `locals.tf`, thêm khối `import {}` vào `imports.tf`. Với bản ghi DNS, chép đúng `comment` và `ttl`, nếu không `plan` sẽ lệch mãi.
+Script ghi config và lệnh import vào `infra/cloudflare/generated/` (gitignored). Chép giá trị vào `locals.tf`, thêm khối `import {}` vào một file `imports.tf` tạm rồi xoá nó sau lần `apply` đầu. Với bản ghi DNS, chép đúng `comment` và `ttl`, nếu không `plan` sẽ lệch mãi.
 
 `plan` trên PR phải ra `N to import, 0 to add, 0 to change, 0 to destroy`.
 

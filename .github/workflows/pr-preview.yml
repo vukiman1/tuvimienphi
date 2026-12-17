@@ -29,7 +29,7 @@ env:
   SOPS_VERSION: v3.13.3
   SOPS_LINUX_AMD64_SHA256: e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b
   WRANGLER_VERSION: 4.162.0
-  WORKERS_SUBDOMAIN: anvuit734
+  WORKERS_SUBDOMAIN: anvu734
 
 concurrency:
   group: pr-preview-${{ github.event.pull_request.number }}
