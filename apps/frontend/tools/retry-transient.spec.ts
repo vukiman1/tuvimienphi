@@ -47,6 +47,31 @@ function run(script: readonly Step[]): RunOutcome {
   return parsed as RunOutcome;
 }
 
+const DEFAULT_SCHEDULE_SCRIPT = `
+import { retryTransient, TRANSIENT_RETRY_TOTAL_WAIT_MS } from ${JSON.stringify(MODULE_URL)};
+let waitedMs = 0;
+await retryTransient(async () => 503, {
+  isTransient: () => true,
+  wait: async (ms) => { waitedMs += ms; },
+});
+console.log(JSON.stringify({ waitedMs, advertisedMs: TRANSIENT_RETRY_TOTAL_WAIT_MS }));
+`;
+
+interface DefaultScheduleOutcome {
+  readonly waitedMs: number;
+  readonly advertisedMs: number;
+}
+
+function runDefaultScheduleAgainstDownBackend(): DefaultScheduleOutcome {
+  const output = execFileSync(
+    process.execPath,
+    ['--input-type=module', '-e', DEFAULT_SCHEDULE_SCRIPT],
+    { encoding: 'utf8' },
+  );
+  const parsed: unknown = JSON.parse(output);
+  return parsed as DefaultScheduleOutcome;
+}
+
 describe('retryTransient', () => {
   it('returns the first answer without waiting when the API is healthy', () => {
     expect(run([200])).toEqual({ status: 200, calls: 1, waited: [] });
@@ -70,5 +95,11 @@ describe('retryTransient', () => {
 
   it('lets the last network error propagate once every delay is spent', () => {
     expect(run(['throw'])).toEqual({ error: 'socket hang up', calls: 4, waited: [1, 2, 3] });
+  });
+
+  it('waits exactly the advertised total before giving up on a backend that stays down', () => {
+    const { waitedMs, advertisedMs } = runDefaultScheduleAgainstDownBackend();
+    expect(waitedMs).toBeGreaterThan(0);
+    expect(waitedMs).toBe(advertisedMs);
   });
 });
