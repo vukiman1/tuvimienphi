@@ -19,7 +19,11 @@ import { stripGoogleIdentityTags } from './strip-google-identity-tags.mjs';
 import { stripModulePreloadLinks } from './strip-modulepreload-links.mjs';
 import { stripMotionReady } from './strip-motion-ready.mjs';
 import { isHydrationErrorMessage } from './hydration-errors.mjs';
-import { isServerErrorStatus, retryTransient } from './retry-transient.mjs';
+import {
+  isServerErrorStatus,
+  retryTransient,
+  TRANSIENT_RETRY_TOTAL_WAIT_MS,
+} from './retry-transient.mjs';
 import { fetchPublishedVanHanYears } from './van-han-years.mjs';
 
 const ANALYTICS_BEACON_URLS = 'https://static.cloudflareinsights.com/**';
@@ -39,6 +43,8 @@ const ROUNDTRIP_TIMEZONE = 'UTC';
 const ROUNDTRIP_CLOCK_SHIFT_MS = 27 * 60 * 60 * 1000;
 const HYDRATION_SETTLE_MS = 1_000;
 const APP_MOUNT_TIMEOUT_MS = 15_000;
+const PAGE_LOAD_BUDGET_MS = 30_000;
+const PAGE_LOAD_TIMEOUT_MS = PAGE_LOAD_BUDGET_MS + TRANSIENT_RETRY_TOTAL_WAIT_MS;
 const APP_MOUNTED_ATTRIBUTE = 'data-app-mounted';
 const PLAYWRIGHT_TIMEOUT_ERROR = 'TimeoutError';
 const DOCUMENT_CONTENT_TYPE = 'text/html; charset=utf-8';
@@ -207,7 +213,7 @@ async function assertHydratesCleanly({ browser, baseUrl, route, html, readApiOnc
       (url) => url.href === baseUrl + route,
       (request) => request.fulfill({ status: 200, contentType: DOCUMENT_CONTENT_TYPE, body: html }),
     );
-    await page.goto(baseUrl + route, { waitUntil: 'networkidle', timeout: 30_000 });
+    await page.goto(baseUrl + route, { waitUntil: 'networkidle', timeout: PAGE_LOAD_TIMEOUT_MS });
     await waitForAppMount(page, route);
     await page.waitForTimeout(HYDRATION_SETTLE_MS);
   } finally {
@@ -258,7 +264,10 @@ async function main() {
         forwardApiReadsToProduction({ pageOrigin: baseUrl, readApiOnce, failures }),
       );
       try {
-        await page.goto(baseUrl + route, { waitUntil: 'networkidle', timeout: 30_000 });
+        await page.goto(baseUrl + route, {
+          waitUntil: 'networkidle',
+          timeout: PAGE_LOAD_TIMEOUT_MS,
+        });
         // Wait for the client router to mount a visible content region (not just the invisible
         // head tags HeadContent renders as the first children of #root).
         await page.waitForSelector('#root main, #root h1', { state: 'visible', timeout: 15_000 });

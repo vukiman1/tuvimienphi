@@ -1,6 +1,10 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
 export const TRANSIENT_RETRY_DELAYS_MS = Object.freeze([5_000, 10_000, 20_000, 40_000, 60_000]);
+export const TRANSIENT_RETRY_TOTAL_WAIT_MS = TRANSIENT_RETRY_DELAYS_MS.reduce(
+  (totalMs, delayMs) => totalMs + delayMs,
+  0,
+);
 const FIRST_SERVER_ERROR_STATUS = 500;
 
 export function isServerErrorStatus(status) {
