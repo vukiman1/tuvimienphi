@@ -79,9 +79,9 @@
     "@org/shared-kien-thuc": "workspace:*",
     "@org/shared-tu-vi": "workspace:*",
     "@sentry/react": "^10.73.0",
-    "@tanstack/react-query": "^5.108.7",
-    "@tanstack/react-query-devtools": "^5.108.7",
-    "radix-ui": "^1.8.4",
+    "@tanstack/react-query": "^5.108.8",
+    "@tanstack/react-query-devtools": "^5.108.8",
+    "radix-ui": "^1.9.0",
     "react-toastify": "^11.2.0",
     "zod": "^4.6.7"
   },
